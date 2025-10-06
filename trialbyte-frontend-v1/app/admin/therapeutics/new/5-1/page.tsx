@@ -472,6 +472,7 @@ export default function TherapeuticsStep5_1() {
         toast({
           title: "Success",
           description: result.message,
+          duration: 5000,
         });
       } else {
         toast({
@@ -518,7 +519,7 @@ export default function TherapeuticsStep5_1() {
           {/* Row 1: therapeutic area / trial identifier / phase */}
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
-              <Label>Clinical Trials</Label>
+              <Label>Therapeutics area</Label>
               <SearchableSelect
                 options={therapeuticAreaOptions}
                 value={form.therapeutic_area}

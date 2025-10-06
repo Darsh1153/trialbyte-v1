@@ -21,6 +21,7 @@ import { ArrowLeft, ArrowRight, Check, Loader2, Plus, X, Eye, EyeOff } from "luc
 import { useToast } from "@/hooks/use-toast";
 import { useContent } from "@/hooks/use-content";
 import { useDrugNames } from "@/hooks/use-drug-names";
+import { useDrugForm } from "./context/drug-form-context";
 
 interface DrugFormData {
   overview: {
@@ -107,9 +108,158 @@ export default function NewDrugPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { addDrugName, getPrimaryNameOptions } = useDrugNames();
+  const { saveDrug } = useDrugForm();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState("pipeline_data");
+
+  // Handle save changes
+  const handleSaveChanges = async () => {
+    try {
+      setIsSubmitting(true);
+      
+      // Transform content data to match drug form context structure
+      const drugFormData = {
+        overview: {
+          drug_name: content.overview?.drug_name_lab_code || "",
+          generic_name: content.overview?.generic_name || "",
+          other_name: content.overview?.other_name || "",
+          primary_name: content.overview?.primary_name || "",
+          global_status: content.overview?.global_status || "",
+          development_status: content.overview?.development_status || "",
+          drug_summary: content.overview?.drug_summary || "",
+          originator: content.overview?.originator || "",
+          other_active_companies: content.overview?.other_active_companies || "",
+          therapeutic_area: content.overview?.therapeutic_area || "",
+          disease_type: content.overview?.disease_type || "",
+          regulatory_designations: content.overview?.regulatory_designations || "",
+          source_links: content.overview?.source_links || "",
+          drug_record_status: content.overview?.drug_record_status || "active",
+          attachments: content.development?.add_attachments || [],
+          links: content.development?.add_links || [],
+        },
+        devStatus: {
+          disease_type: content.development?.disease_type || "",
+          therapeutic_class: content.development?.therapeutic_class || "",
+          company: content.development?.company || "",
+          company_type: content.development?.company_type || "",
+          status: content.development?.status || "",
+        },
+        activity: {
+          mechanism_of_action: content.drugActivity?.mechanism_of_action || "",
+          biological_target: content.drugActivity?.biological_target || "",
+          drug_technology: content.drugActivity?.drug_technology || "",
+          delivery_route: content.drugActivity?.delivery_route || "",
+          delivery_medium: content.drugActivity?.delivery_medium || "",
+        },
+        development: {
+          preclinical: content.development?.reference || "",
+          status: content.development?.status || "",
+          sponsor: content.development?.company || "",
+        },
+        otherSources: {
+          data: content.otherSources?.pipelineData || "",
+        },
+        licencesMarketing: {
+          agreement: content.licensingMarketing?.agreement || "",
+          marketing_approvals: content.licensingMarketing?.marketing_approvals || "",
+        },
+        logs: {
+          drug_changes_log: content.logs?.drug_changes_log || "",
+          notes: content.logs?.notes || "",
+        },
+      };
+      
+      // Check if API base URL is configured
+      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+      if (!apiBaseUrl) {
+        throw new Error("API base URL is not configured. Please check your environment variables.");
+      }
+      
+      console.log("API Base URL:", apiBaseUrl);
+      
+      // Transform the form data to match the API structure
+      const drugPayload = {
+        user_id: "admin", // Admin user ID
+        overview: {
+          drug_name: drugFormData.overview.drug_name,
+          generic_name: drugFormData.overview.generic_name,
+          other_name: drugFormData.overview.other_name,
+          primary_name: drugFormData.overview.primary_name,
+          global_status: drugFormData.overview.global_status,
+          development_status: drugFormData.overview.development_status,
+          drug_summary: drugFormData.overview.drug_summary,
+          originator: drugFormData.overview.originator,
+          other_active_companies: drugFormData.overview.other_active_companies,
+          therapeutic_area: drugFormData.overview.therapeutic_area,
+          disease_type: drugFormData.overview.disease_type,
+          regulatory_designations: drugFormData.overview.regulatory_designations,
+          source_links: drugFormData.overview.source_links,
+          drug_record_status: drugFormData.overview.drug_record_status,
+          attachments: drugFormData.overview.attachments.filter(Boolean),
+          links: drugFormData.overview.links.filter(Boolean),
+        },
+        devStatus: [drugFormData.devStatus],
+        activity: [drugFormData.activity],
+        development: [drugFormData.development],
+        otherSources: [drugFormData.otherSources],
+        licencesMarketing: [drugFormData.licencesMarketing],
+        logs: [drugFormData.logs],
+      };
+
+      const fullUrl = `${apiBaseUrl}/api/v1/drugs/create-drug`;
+      console.log("Making request to:", fullUrl);
+      console.log("Payload:", drugPayload);
+      
+      const response = await fetch(fullUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(drugPayload),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        let errorMessage = "Failed to create drug";
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.message || errorMessage;
+        } catch (jsonError) {
+          // If response is not JSON (e.g., HTML error page), get text
+          const errorText = await response.text();
+          console.error("Non-JSON error response:", errorText);
+          errorMessage = `Server error (${response.status}): ${response.statusText}`;
+        }
+        throw new Error(errorMessage);
+      }
+
+      let result;
+      try {
+        result = await response.json();
+      } catch (jsonError) {
+        console.error("Failed to parse JSON response:", jsonError);
+        throw new Error("Invalid response format from server");
+      }
+
+      toast({
+        title: "Success",
+        description: `Drug ${drugFormData.overview.drug_name || 'record'} created successfully!`,
+      });
+      
+      // Navigate back to drugs list
+      router.push("/admin/drugs");
+      
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to save drug. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // Options for searchable dropdowns
   const primaryNameOptions: SearchableSelectOption[] = [
@@ -492,8 +642,17 @@ export default function NewDrugPage() {
               <Button
                 className="text-white font-medium px-6 py-2"
                 style={{ backgroundColor: '#204B73' }}
+                onClick={handleSaveChanges}
+                disabled={isSubmitting}
               >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </Button>
             </div>
             {/* First Row: Drug Name, Generic Name, Other Name */}
@@ -1092,8 +1251,17 @@ export default function NewDrugPage() {
               <Button
                 className="text-white font-medium px-6 py-2"
                 style={{ backgroundColor: '#204B73' }}
+                onClick={handleSaveChanges}
+                disabled={isSubmitting}
               >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </Button>
             </div>
 
@@ -1208,8 +1376,17 @@ export default function NewDrugPage() {
                 <Button
                 className="text-white font-medium px-6 py-2"
                   style={{ backgroundColor: '#204B73' }}
+                  onClick={handleSaveChanges}
+                  disabled={isSubmitting}
                 >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
                 </Button>
             </div>
             <h3 className="font-semibold text-lg text-gray-800 mb-4">Development</h3>
@@ -1337,8 +1514,17 @@ export default function NewDrugPage() {
               <Button
                 className="text-white font-medium px-6 py-2"
                 style={{ backgroundColor: '#204B73' }}
+                onClick={handleSaveChanges}
+                disabled={isSubmitting}
               >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </Button>
             </div>
 
@@ -1487,8 +1673,17 @@ export default function NewDrugPage() {
               <Button
                 className="text-white font-medium px-6 py-2"
                 style={{ backgroundColor: '#204B73' }}
+                onClick={handleSaveChanges}
+                disabled={isSubmitting}
               >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </Button>
             </div>
 
@@ -1672,8 +1867,17 @@ export default function NewDrugPage() {
               <Button
                 className="text-white font-medium px-6 py-2"
                 style={{ backgroundColor: '#204B73' }}
+                onClick={handleSaveChanges}
+                disabled={isSubmitting}
               >
-                Save Changes
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </Button>
             </div>
 

@@ -59,6 +59,7 @@ export interface TherapeuticFormData {
     study_completion_date: string;
     primary_completion_date: string;
     population_description: string;
+    references: string[];
   };
 
   // Step 5-5: Study Sites
@@ -200,6 +201,7 @@ const initialFormState: TherapeuticFormData = {
     study_completion_date: "",
     primary_completion_date: "",
     population_description: "",
+    references: [""],
   },
   step5_5: {
     study_sites: [""],
@@ -770,9 +772,12 @@ export function TherapeuticFormProvider({ children }: { children: ReactNode }) {
         throw new Error("Invalid response format from server");
       }
 
+      // Get the first trial identifier for the success message
+      const trialIdentifier = allFormData.step5_1.trial_identifier.find(id => id.trim() !== "") || "Unknown";
+      
       return {
         success: true,
-        message: "Therapeutic trial created successfully!",
+        message: `${trialIdentifier} created successfully`,
         trialId: result.trial_id,
       };
     } catch (error) {

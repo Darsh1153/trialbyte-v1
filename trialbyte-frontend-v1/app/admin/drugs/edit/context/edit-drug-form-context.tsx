@@ -408,10 +408,7 @@ export function EditDrugFormProvider({ children, drugId }: { children: ReactNode
       // Transform form data back to API format
       const apiData = {
         user_id: currentUserId,
-        overview: {
-          ...formData.overview,
-          drug_record_status: formData.overview.drug_record_status || "active",
-        },
+        overview: formData.overview,
         devStatus: [formData.devStatus],
         activity: [formData.activity],
         development: [formData.development],
@@ -426,7 +423,7 @@ export function EditDrugFormProvider({ children, drugId }: { children: ReactNode
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
         
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/v1/drugs/update-drug/${drugId}`, {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/v1/drugs/drug/${drugId}/update-all-data`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',

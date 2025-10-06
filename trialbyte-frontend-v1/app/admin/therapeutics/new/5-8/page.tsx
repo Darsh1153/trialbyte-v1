@@ -146,6 +146,7 @@ export default function TherapeuticsStep5_8() {
         toast({
           title: "Success",
           description: "Therapeutic trial created successfully!",
+          duration: 5000,
         });
         router.push("/admin/therapeutics");
       } else {
@@ -173,6 +174,7 @@ export default function TherapeuticsStep5_8() {
         toast({
           title: "Success",
           description: result.message,
+          duration: 5000,
         });
       } else {
         toast({

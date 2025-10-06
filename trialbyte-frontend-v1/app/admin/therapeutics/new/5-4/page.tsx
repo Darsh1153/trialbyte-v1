@@ -6,17 +6,22 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useTherapeuticForm } from "../context/therapeutic-form-context";
 import FormProgress from "../components/form-progress";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 
 export default function TherapeuticsStep5_4() {
-  const { formData, updateField, saveTrial } = useTherapeuticForm();
+  const { formData, updateField, addArrayItem, removeArrayItem, updateArrayItem, saveTrial } = useTherapeuticForm();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const form = formData.step5_4;
+
+  // Reference management functions
+  const addReferenceField = () => addArrayItem("step5_4", "references");
+  const removeReference = (index: number) => removeArrayItem("step5_4", "references", index);
+  const updateReference = (index: number, value: string) => updateArrayItem("step5_4", "references", index, value);
 
   // Create a state structure for the table data
   const getTableValue = (row: string, col: string) => {
@@ -52,6 +57,7 @@ export default function TherapeuticsStep5_4() {
         toast({
           title: "Success",
           description: result.message,
+          duration: 5000,
         });
       } else {
         toast({
@@ -162,24 +168,35 @@ export default function TherapeuticsStep5_4() {
           {/* Reference */}
           <div className="space-y-2">
             <Label>Reference</Label>
-            <div className="relative">
-              <Textarea
-                rows={3}
-                placeholder="Enter references here..."
-                value={form.population_description || ""}
-                onChange={(e) =>
-                  updateField("step5_4", "population_description", e.target.value)
-                }
-                className="border-gray-600 focus:border-gray-800 focus:ring-gray-800"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="absolute top-2 right-2 rounded-full"
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
+            <div className="space-y-2">
+              {form.references.map((val, idx) => (
+                <div key={idx} className="flex gap-2">
+                  <Textarea
+                    value={val}
+                    onChange={(e) => updateReference(idx, e.target.value)}
+                    placeholder="Enter reference here..."
+                    rows={1}
+                    className="border-gray-600 focus:border-gray-800 focus:ring-gray-800 min-h-[32px] h-10"
+                  />
+                  {idx === 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={addReferenceField}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => removeReference(idx)}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
 

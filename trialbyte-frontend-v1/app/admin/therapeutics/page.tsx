@@ -26,6 +26,7 @@ import { TherapeuticFilterModal, TherapeuticFilterState } from "@/components/the
 import { SaveQueryModal } from "@/components/save-query-modal";
 import { QueryHistoryModal } from "@/components/query-history-modal";
 import { CustomizeColumnModal, ColumnSettings, DEFAULT_COLUMN_SETTINGS } from "@/components/customize-column-modal";
+import { CustomPagination } from "@/components/ui/custom-pagination";
 
 // Types based on the API response
 interface TherapeuticTrial {
@@ -176,6 +177,10 @@ export default function AdminTherapeuticsPage() {
   // Column customization state
   const [customizeColumnModalOpen, setCustomizeColumnModalOpen] = useState(false);
   const [columnSettings, setColumnSettings] = useState<ColumnSettings>(DEFAULT_COLUMN_SETTINGS);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Fetch trials data
   // Filter function to show only the latest version of each record
@@ -734,6 +739,27 @@ export default function AdminTherapeuticsPage() {
     return sortDirection === 'asc' ? comparison : -comparison;
   });
 
+  // Pagination logic
+  const totalPages = Math.ceil(filteredTrials.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedTrials = filteredTrials.slice(startIndex, endIndex);
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, advancedSearchCriteria, appliedFilters, sortField, sortDirection]);
+
+  // Reset to first page when items per page changes
+  const handleItemsPerPageChange = (newItemsPerPage: number) => {
+    setItemsPerPage(newItemsPerPage);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
   useEffect(() => {
     fetchTrials();
     
@@ -823,7 +849,7 @@ export default function AdminTherapeuticsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-w-full overflow-hidden">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Clinical Trials</h1>
@@ -1117,56 +1143,58 @@ export default function AdminTherapeuticsPage() {
 
       <div className="rounded-xl border bg-card">
         {/* Desktop / larger screens → normal table */}
-        <div className="hidden md:block">
-          <Table>
+        <div className="hidden md:block overflow-x-auto min-w-full">
+          <Table className="w-full table-fixed min-w-[800px]">
             <TableHeader>
               <TableRow className="bg-muted/40">
-                {columnSettings.trialId && <TableHead>Trial ID</TableHead>}
-                <TableHead>Title</TableHead>
-                {columnSettings.therapeuticArea && <TableHead>Clinical Trials</TableHead>}
-                {columnSettings.diseaseType && <TableHead>Disease Type</TableHead>}
-                {columnSettings.trialStatus && <TableHead>Status</TableHead>}
-                {columnSettings.phase && <TableHead>Phase</TableHead>}
-                {columnSettings.sponsor && <TableHead>Sponsor</TableHead>}
-                <TableHead>Created</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                {columnSettings.trialId && <TableHead className="w-24">Trial ID</TableHead>}
+                <TableHead className="w-48">Title</TableHead>
+                {columnSettings.therapeuticArea && <TableHead className="w-32">Clinical Trials</TableHead>}
+                {columnSettings.diseaseType && <TableHead className="w-32">Disease Type</TableHead>}
+                {columnSettings.trialStatus && <TableHead className="w-24">Status</TableHead>}
+                {columnSettings.phase && <TableHead className="w-24">Phase</TableHead>}
+                {columnSettings.sponsor && <TableHead className="w-32">Sponsor</TableHead>}
+                <TableHead className="w-24">Created</TableHead>
+                <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredTrials.map((trial) => (
+              {paginatedTrials.map((trial) => (
                 <TableRow key={trial.trial_id} className="hover:bg-muted/40">
                   {columnSettings.trialId && (
-                    <TableCell className="font-mono text-sm">
+                    <TableCell className="font-mono text-sm truncate">
                       {trial.trial_id.slice(0, 8)}...
                     </TableCell>
                   )}
-                  <TableCell className="max-w-[200px] truncate" title={trial.overview.title}>
+                  <TableCell className="truncate" title={trial.overview.title || undefined}>
                     {trial.overview.title || "Untitled"}
                   </TableCell>
                   {columnSettings.therapeuticArea && (
-                    <TableCell>
-                      <Badge variant="outline">{trial.overview.therapeutic_area || "N/A"}</Badge>
+                    <TableCell className="truncate">
+                      <Badge variant="outline" className="truncate max-w-full">
+                        {trial.overview.therapeutic_area || "N/A"}
+                      </Badge>
                     </TableCell>
                   )}
                   {columnSettings.diseaseType && (
-                    <TableCell>{trial.overview.disease_type || "N/A"}</TableCell>
+                    <TableCell className="truncate">{trial.overview.disease_type || "N/A"}</TableCell>
                   )}
                   {columnSettings.trialStatus && (
-                    <TableCell>
+                    <TableCell className="truncate">
                       <Badge className={getStatusColor(trial.overview.status)}>
                         {trial.overview.status || "Unknown"}
                       </Badge>
                     </TableCell>
                   )}
                   {columnSettings.phase && (
-                    <TableCell>{trial.overview.trial_phase || "N/A"}</TableCell>
+                    <TableCell className="truncate">{trial.overview.trial_phase || "N/A"}</TableCell>
                   )}
                   {columnSettings.sponsor && (
-                    <TableCell className="max-w-[150px] truncate">
+                    <TableCell className="truncate" title={trial.overview.sponsor_collaborators || undefined}>
                       {trial.overview.sponsor_collaborators || "N/A"}
                     </TableCell>
                   )}
-                  <TableCell className="text-sm">{formatDate(trial.overview.created_at)}</TableCell>
+                  <TableCell className="text-sm truncate">{formatDate(trial.overview.created_at)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end space-x-2">
                       <Button variant="outline" size="sm" onClick={() => router.push(`/admin/therapeutics/${trial.trial_id}`)}>
@@ -1197,14 +1225,14 @@ export default function AdminTherapeuticsPage() {
               ))}
             </TableBody>
             <TableCaption>
-              Showing {filteredTrials.length} of {trials.length} Clinical Trials
+              Showing {startIndex + 1}-{Math.min(endIndex, filteredTrials.length)} of {filteredTrials.length} Clinical Trials (Page {currentPage} of {totalPages})
             </TableCaption>
           </Table>
         </div>
 
         {/* Mobile / small screens → cards */}
         <div className="block md:hidden space-y-4 p-2">
-          {filteredTrials.map((trial) => (
+          {paginatedTrials.map((trial) => (
             <Card key={trial.trial_id} className="shadow-sm">
               <CardContent className="p-4 space-y-2">
                 <p className="text-sm text-muted-foreground">Trial ID: <span className="font-mono">{trial.trial_id.slice(0, 8)}...</span></p>
@@ -1240,6 +1268,18 @@ export default function AdminTherapeuticsPage() {
             </Card>
           ))}
         </div>
+        
+        {/* Pagination */}
+        {filteredTrials.length > itemsPerPage && (
+          <CustomPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredTrials.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={handlePageChange}
+            onItemsPerPageChange={handleItemsPerPageChange}
+          />
+        )}
       </div>
 
       {/* Advanced Search Modal */}

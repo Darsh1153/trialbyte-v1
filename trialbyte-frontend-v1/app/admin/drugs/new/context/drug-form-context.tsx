@@ -240,6 +240,7 @@ interface DrugFormContextType {
   resetForm: () => void;
   loadForm: (data: DrugFormData) => void;
   getFormData: () => DrugFormData;
+  saveDrug: () => Promise<{ success: boolean; message: string; drugId?: string }>;
 }
 
 // Create context
@@ -293,6 +294,124 @@ export function DrugFormProvider({ children }: { children: ReactNode }) {
 
   const getFormData = () => formData;
 
+  const ensureString = (value: any): string => {
+    return value !== null && value !== undefined ? String(value) : "";
+  };
+
+  const saveDrug = async (): Promise<{ success: boolean; message: string; drugId?: string }> => {
+    try {
+      const allFormData = getFormData();
+      
+      // Check if API base URL is configured
+      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+      if (!apiBaseUrl) {
+        throw new Error("API base URL is not configured. Please check your environment variables.");
+      }
+      
+      console.log("API Base URL:", apiBaseUrl);
+      
+      // Transform the form data to match the API structure
+      const drugPayload = {
+        user_id: "admin", // Admin user ID
+        overview: {
+          drug_name: ensureString(allFormData.overview.drug_name),
+          generic_name: ensureString(allFormData.overview.generic_name),
+          other_name: ensureString(allFormData.overview.other_name),
+          primary_name: ensureString(allFormData.overview.primary_name),
+          global_status: ensureString(allFormData.overview.global_status),
+          development_status: ensureString(allFormData.overview.development_status),
+          drug_summary: ensureString(allFormData.overview.drug_summary),
+          originator: ensureString(allFormData.overview.originator),
+          other_active_companies: ensureString(allFormData.overview.other_active_companies),
+          therapeutic_area: ensureString(allFormData.overview.therapeutic_area),
+          disease_type: ensureString(allFormData.overview.disease_type),
+          regulatory_designations: ensureString(allFormData.overview.regulatory_designations),
+          source_links: ensureString(allFormData.overview.source_links),
+          drug_record_status: ensureString(allFormData.overview.drug_record_status),
+          attachments: allFormData.overview.attachments.filter(Boolean),
+          links: allFormData.overview.links.filter(Boolean),
+        },
+        devStatus: [{
+          disease_type: ensureString(allFormData.devStatus.disease_type),
+          therapeutic_class: ensureString(allFormData.devStatus.therapeutic_class),
+          company: ensureString(allFormData.devStatus.company),
+          company_type: ensureString(allFormData.devStatus.company_type),
+          status: ensureString(allFormData.devStatus.status),
+        }],
+        activity: [{
+          mechanism_of_action: ensureString(allFormData.activity.mechanism_of_action),
+          biological_target: ensureString(allFormData.activity.biological_target),
+          drug_technology: ensureString(allFormData.activity.drug_technology),
+          delivery_route: ensureString(allFormData.activity.delivery_route),
+          delivery_medium: ensureString(allFormData.activity.delivery_medium),
+        }],
+        development: [{
+          preclinical: ensureString(allFormData.development.preclinical),
+          status: ensureString(allFormData.development.status),
+          sponsor: ensureString(allFormData.development.sponsor),
+        }],
+        otherSources: [{
+          data: ensureString(allFormData.otherSources.data),
+        }],
+        licencesMarketing: [{
+          agreement: ensureString(allFormData.licencesMarketing.agreement),
+          marketing_approvals: ensureString(allFormData.licencesMarketing.marketing_approvals),
+        }],
+        logs: [{
+          drug_changes_log: ensureString(allFormData.logs.drug_changes_log),
+          notes: ensureString(allFormData.logs.notes),
+        }],
+      };
+
+      const fullUrl = `${apiBaseUrl}/api/v1/drugs/create-drug`;
+      console.log("Making request to:", fullUrl);
+      console.log("Payload:", drugPayload);
+      
+      const response = await fetch(fullUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(drugPayload),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        let errorMessage = "Failed to create drug";
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.message || errorMessage;
+        } catch (jsonError) {
+          // If response is not JSON (e.g., HTML error page), get text
+          const errorText = await response.text();
+          console.error("Non-JSON error response:", errorText);
+          errorMessage = `Server error (${response.status}): ${response.statusText}`;
+        }
+        throw new Error(errorMessage);
+      }
+
+      let result;
+      try {
+        result = await response.json();
+      } catch (jsonError) {
+        console.error("Failed to parse JSON response:", jsonError);
+        throw new Error("Invalid response format from server");
+      }
+
+      return {
+        success: true,
+        message: `Drug ${allFormData.overview.drug_name || 'record'} created successfully!`,
+        drugId: result.drug_id,
+      };
+    } catch (error) {
+      console.error("Error creating drug:", error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : "Failed to create drug",
+      };
+    }
+  };
+
   const value: DrugFormContextType = {
     formData,
     updateStep,
@@ -303,6 +422,7 @@ export function DrugFormProvider({ children }: { children: ReactNode }) {
     resetForm,
     loadForm,
     getFormData,
+    saveDrug,
   };
 
   return (

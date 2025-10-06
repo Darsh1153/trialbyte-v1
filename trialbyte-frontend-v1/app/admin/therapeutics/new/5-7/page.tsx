@@ -80,6 +80,7 @@ export default function TherapeuticsStep5_7() {
         toast({
           title: "Success",
           description: result.message,
+          duration: 5000,
         });
       } else {
         toast({

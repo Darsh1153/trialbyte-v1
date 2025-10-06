@@ -24,6 +24,7 @@ import { DrugAdvancedSearchModal, DrugSearchCriteria } from "@/components/drug-a
 import { DrugFilterModal, DrugFilterState } from "@/components/drug-filter-modal";
 import { DrugSaveQueryModal } from "@/components/drug-save-query-modal";
 import { QueryHistoryModal } from "@/components/query-history-modal";
+import { CustomPagination } from "@/components/ui/custom-pagination";
 
 // Types based on the new API response
 interface DrugOverview {
@@ -153,6 +154,10 @@ export default function DrugsDashboardPage() {
   });
   const [saveQueryModalOpen, setSaveQueryModalOpen] = useState(false);
   const [queryHistoryModalOpen, setQueryHistoryModalOpen] = useState(false);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Filter function to show only the latest version of each record
   const filterLatestVersions = (drugs: DrugData[]) => {
@@ -533,6 +538,27 @@ export default function DrugsDashboardPage() {
     return matchesSearchTerm && matchesAdvancedSearch && matchesFilters;
   });
 
+  // Pagination logic
+  const totalPages = Math.ceil(filteredDrugs.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedDrugs = filteredDrugs.slice(startIndex, endIndex);
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, advancedSearchCriteria, appliedFilters]);
+
+  // Reset to first page when items per page changes
+  const handleItemsPerPageChange = (newItemsPerPage: number) => {
+    setItemsPerPage(newItemsPerPage);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
   useEffect(() => {
     fetchDrugs();
   }, []);
@@ -579,7 +605,7 @@ export default function DrugsDashboardPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-w-full overflow-hidden">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Drugs</h1>
@@ -680,38 +706,37 @@ export default function DrugsDashboardPage() {
       </div>
 
       <div className="rounded-xl border bg-card">
-        <div className="overflow-x-auto">
-          <Table>
+        <div className="overflow-x-auto min-w-full">
+          <Table className="w-full table-fixed min-w-[800px]">
             <TableHeader>
               <TableRow className="bg-muted/40">
-                <TableHead>Drug ID</TableHead>
-                <TableHead>Drug Name</TableHead>
-                <TableHead>Global Status</TableHead>
-                <TableHead>Originator</TableHead>
-                <TableHead>Disease Type</TableHead>
-                <TableHead>Development Status</TableHead>
-
-                <TableHead>Created</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="w-24">Drug ID</TableHead>
+                <TableHead className="w-48">Drug Name</TableHead>
+                <TableHead className="w-32">Generic Name</TableHead>
+                <TableHead className="w-32">Therapeutic Area</TableHead>
+                <TableHead className="w-32">Disease Type</TableHead>
+                <TableHead className="w-32">Status</TableHead>
+                <TableHead className="w-24">Created</TableHead>
+                <TableHead className="w-24 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredDrugs.map((drug) => (
+              {paginatedDrugs.map((drug) => (
                 <TableRow key={drug.drug_over_id} className="hover:bg-muted/40">
-                  <TableCell className="font-mono text-sm">
+                  <TableCell className="font-mono text-sm truncate">
                     {drug.drug_over_id?.slice(0, 8)}...
                   </TableCell>
-                  <TableCell className="font-medium">
+                  <TableCell className="font-medium truncate" title={drug.overview.drug_name || undefined}>
                     {drug.overview.drug_name || ""}
                   </TableCell>
-                  <TableCell>{drug.overview.generic_name || ""}</TableCell>
-                  <TableCell>{drug.overview.therapeutic_area || ""}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
+                  <TableCell className="truncate" title={drug.overview.generic_name || undefined}>{drug.overview.generic_name || ""}</TableCell>
+                  <TableCell className="truncate" title={drug.overview.therapeutic_area || undefined}>{drug.overview.therapeutic_area || ""}</TableCell>
+                  <TableCell className="truncate">
+                    <Badge variant="outline" className="truncate max-w-full">
                       {drug.overview.disease_type || ""}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="truncate">
                     <Badge
                       className={getStatusColor(
                         drug.overview.is_approved ? "Approved" : "Pending"
@@ -720,8 +745,7 @@ export default function DrugsDashboardPage() {
                       {drug.overview.is_approved ? "Approved" : "Pending"}
                     </Badge>
                   </TableCell>
-
-                  <TableCell className="text-sm">
+                  <TableCell className="text-sm truncate">
                     {formatDate(drug.overview.created_at)}
                   </TableCell>
                   <TableCell className="text-right">
@@ -767,10 +791,22 @@ export default function DrugsDashboardPage() {
               ))}
             </TableBody>
             <TableCaption>
-              Showing {filteredDrugs.length} of {drugs.length} drugs
+              Showing {startIndex + 1}-{Math.min(endIndex, filteredDrugs.length)} of {filteredDrugs.length} drugs (Page {currentPage} of {totalPages})
             </TableCaption>
           </Table>
         </div>
+        
+        {/* Pagination */}
+        {filteredDrugs.length > itemsPerPage && (
+          <CustomPagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredDrugs.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={handlePageChange}
+            onItemsPerPageChange={handleItemsPerPageChange}
+          />
+        )}
       </div>
 
       {/* Advanced Search Modal */}

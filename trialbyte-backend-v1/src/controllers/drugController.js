@@ -1685,6 +1685,47 @@ const updateDrugWithAllData = async (req, res) => {
 
     // Update overview if provided
     if (overview) {
+      // Define the actual database columns for drug_overview table
+      const validOverviewFields = [
+        "drug_name",
+        "generic_name", 
+        "other_name",
+        "primary_name",
+        "global_status",
+        "development_status",
+        "drug_summary",
+        "originator",
+        "other_active_companies",
+        "therapeutic_area",
+        "disease_type",
+        "regulator_designations",
+        "source_link",
+        "drug_record_status",
+        "is_approved"
+      ];
+
+      // Filter out fields that don't exist in the database
+      const filteredOverview = {};
+      Object.keys(overview).forEach(key => {
+        if (validOverviewFields.includes(key)) {
+          filteredOverview[key] = overview[key];
+        }
+      });
+
+      // Handle field name mapping from frontend to database
+      const mappedOverview = {
+        ...filteredOverview,
+        // Map frontend field names to database column names
+        regulator_designations: overview.regulatory_designations || overview.regulator_designations,
+        source_link: overview.source_links || overview.source_link,
+      };
+
+      // Remove the frontend field names that don't match database columns
+      delete mappedOverview.regulatory_designations;
+      delete mappedOverview.source_links;
+      delete mappedOverview.attachments;
+      delete mappedOverview.links;
+
       const overviewArrayFields = [
         "regulator_designations",
         "other_active_companies",
@@ -1696,7 +1737,7 @@ const updateDrugWithAllData = async (req, res) => {
         "disease_type",
       ];
 
-      let processedOverview = ensureArrayFields(overview, overviewArrayFields);
+      let processedOverview = ensureArrayFields(mappedOverview, overviewArrayFields);
       processedOverview = ensureStringFields(
         processedOverview,
         overviewStringFields
@@ -1719,33 +1760,55 @@ const updateDrugWithAllData = async (req, res) => {
 
     // Update or create dev status data if provided
     if (devStatus) {
+      // Define valid fields for drug_dev_status table
+      const validDevStatusFields = [
+        "disease_type",
+        "therapeutic_class", 
+        "company",
+        "company_type",
+        "status",
+        "reference"
+      ];
+
+      // Filter out invalid fields
+      const filteredDevStatus = {};
+      Object.keys(devStatus).forEach(key => {
+        if (validDevStatusFields.includes(key)) {
+          filteredDevStatus[key] = devStatus[key];
+        }
+      });
+
       const existingDevStatus = await devStatusRepo.findByDrugId(drug_over_id);
       if (existingDevStatus && existingDevStatus.length > 0) {
         // Update existing
         const updatedDevStatus = await devStatusRepo.update(
           existingDevStatus[0].id,
-          devStatus
+          filteredDevStatus
         );
-        updatedData.devStatus = updatedDevStatus;
-        await logDrugActivity(
-          "UPDATE",
-          "drug_dev_status",
-          updatedDevStatus.id,
-          devStatus,
-          user_id
-        );
+        if (updatedDevStatus) {
+          updatedData.devStatus = updatedDevStatus;
+          await logDrugActivity(
+            "UPDATE",
+            "drug_dev_status",
+            updatedDevStatus.id,
+            filteredDevStatus,
+            user_id
+          );
+        }
       } else {
         // Create new
-        const devStatusWithDrug = { ...devStatus, drug_over_id };
+        const devStatusWithDrug = { ...filteredDevStatus, drug_over_id };
         const createdDevStatus = await devStatusRepo.create(devStatusWithDrug);
-        updatedData.devStatus = createdDevStatus;
-        await logDrugActivity(
-          "INSERT",
-          "drug_dev_status",
-          createdDevStatus.id,
-          devStatusWithDrug,
-          user_id
-        );
+        if (createdDevStatus) {
+          updatedData.devStatus = createdDevStatus;
+          await logDrugActivity(
+            "INSERT",
+            "drug_dev_status",
+            createdDevStatus.id,
+            devStatusWithDrug,
+            user_id
+          );
+        }
       }
     }
 
@@ -1755,31 +1818,250 @@ const updateDrugWithAllData = async (req, res) => {
 
     // Update or create activity data if provided
     if (activity) {
+      // Define valid fields for drug_activity table
+      const validActivityFields = [
+        "mechanism_of_action",
+        "biological_target",
+        "drug_technology", 
+        "delivery_route",
+        "delivery_medium"
+      ];
+
+      // Filter out invalid fields
+      const filteredActivity = {};
+      Object.keys(activity).forEach(key => {
+        if (validActivityFields.includes(key)) {
+          filteredActivity[key] = activity[key];
+        }
+      });
+
       const existingActivity = await activityRepo.findByDrugId(drug_over_id);
       if (existingActivity && existingActivity.length > 0) {
         const updatedActivity = await activityRepo.update(
           existingActivity[0].id,
-          activity
+          filteredActivity
         );
-        updatedData.activity = updatedActivity;
-        await logDrugActivity(
-          "UPDATE",
-          "drug_activity",
-          updatedActivity.id,
-          activity,
-          user_id
-        );
+        if (updatedActivity) {
+          updatedData.activity = updatedActivity;
+          await logDrugActivity(
+            "UPDATE",
+            "drug_activity",
+            updatedActivity.id,
+            filteredActivity,
+            user_id
+          );
+        }
       } else {
-        const activityWithDrug = { ...activity, drug_over_id };
+        const activityWithDrug = { ...filteredActivity, drug_over_id };
         const createdActivity = await activityRepo.create(activityWithDrug);
-        updatedData.activity = createdActivity;
-        await logDrugActivity(
-          "INSERT",
-          "drug_activity",
-          createdActivity.id,
-          activityWithDrug,
-          user_id
+        if (createdActivity) {
+          updatedData.activity = createdActivity;
+          await logDrugActivity(
+            "INSERT",
+            "drug_activity",
+            createdActivity.id,
+            activityWithDrug,
+            user_id
+          );
+        }
+      }
+    }
+
+    // Update or create development data if provided
+    if (development) {
+      // Define valid fields for drug_development table
+      const validDevelopmentFields = [
+        "preclinical",
+        "trial_id",
+        "title", 
+        "primary_drugs",
+        "status",
+        "sponsor"
+      ];
+
+      // Filter out invalid fields
+      const filteredDevelopment = {};
+      Object.keys(development).forEach(key => {
+        if (validDevelopmentFields.includes(key)) {
+          filteredDevelopment[key] = development[key];
+        }
+      });
+
+      const existingDevelopment = await developmentRepo.findByDrugId(drug_over_id);
+      if (existingDevelopment && existingDevelopment.length > 0) {
+        const updatedDevelopment = await developmentRepo.update(
+          existingDevelopment[0].id,
+          filteredDevelopment
         );
+        if (updatedDevelopment) {
+          updatedData.development = updatedDevelopment;
+          await logDrugActivity(
+            "UPDATE",
+            "drug_development",
+            updatedDevelopment.id,
+            filteredDevelopment,
+            user_id
+          );
+        }
+      } else {
+        const developmentWithDrug = { ...filteredDevelopment, drug_over_id };
+        const createdDevelopment = await developmentRepo.create(developmentWithDrug);
+        if (createdDevelopment) {
+          updatedData.development = createdDevelopment;
+          await logDrugActivity(
+            "INSERT",
+            "drug_development",
+            createdDevelopment.id,
+            developmentWithDrug,
+            user_id
+          );
+        }
+      }
+    }
+
+    // Update or create other sources data if provided
+    if (otherSources) {
+      // Define valid fields for drug_other_sources table
+      const validOtherSourcesFields = ["data"];
+
+      // Filter out invalid fields
+      const filteredOtherSources = {};
+      Object.keys(otherSources).forEach(key => {
+        if (validOtherSourcesFields.includes(key)) {
+          filteredOtherSources[key] = otherSources[key];
+        }
+      });
+
+      const existingOtherSources = await otherSourcesRepo.findByDrugId(drug_over_id);
+      if (existingOtherSources && existingOtherSources.length > 0) {
+        const updatedOtherSources = await otherSourcesRepo.update(
+          existingOtherSources[0].id,
+          filteredOtherSources
+        );
+        if (updatedOtherSources) {
+          updatedData.otherSources = updatedOtherSources;
+          await logDrugActivity(
+            "UPDATE",
+            "drug_other_sources",
+            updatedOtherSources.id,
+            filteredOtherSources,
+            user_id
+          );
+        }
+      } else {
+        const otherSourcesWithDrug = { ...filteredOtherSources, drug_over_id };
+        const createdOtherSources = await otherSourcesRepo.create(otherSourcesWithDrug);
+        if (createdOtherSources) {
+          updatedData.otherSources = createdOtherSources;
+          await logDrugActivity(
+            "INSERT",
+            "drug_other_sources",
+            createdOtherSources.id,
+            otherSourcesWithDrug,
+            user_id
+          );
+        }
+      }
+    }
+
+    // Update or create licences marketing data if provided
+    if (licencesMarketing) {
+      // Define valid fields for drug_licences_marketing table
+      const validLicencesMarketingFields = [
+        "agreement",
+        "licensing_availability",
+        "marketing_approvals"
+      ];
+
+      // Filter out invalid fields
+      const filteredLicencesMarketing = {};
+      Object.keys(licencesMarketing).forEach(key => {
+        if (validLicencesMarketingFields.includes(key)) {
+          filteredLicencesMarketing[key] = licencesMarketing[key];
+        }
+      });
+
+      const existingLicencesMarketing = await licencesMarketingRepo.findByDrugId(drug_over_id);
+      if (existingLicencesMarketing && existingLicencesMarketing.length > 0) {
+        const updatedLicencesMarketing = await licencesMarketingRepo.update(
+          existingLicencesMarketing[0].id,
+          filteredLicencesMarketing
+        );
+        if (updatedLicencesMarketing) {
+          updatedData.licencesMarketing = updatedLicencesMarketing;
+          await logDrugActivity(
+            "UPDATE",
+            "drug_licences_marketing",
+            updatedLicencesMarketing.id,
+            filteredLicencesMarketing,
+            user_id
+          );
+        }
+      } else {
+        const licencesMarketingWithDrug = { ...filteredLicencesMarketing, drug_over_id };
+        const createdLicencesMarketing = await licencesMarketingRepo.create(licencesMarketingWithDrug);
+        if (createdLicencesMarketing) {
+          updatedData.licencesMarketing = createdLicencesMarketing;
+          await logDrugActivity(
+            "INSERT",
+            "drug_licences_marketing",
+            createdLicencesMarketing.id,
+            licencesMarketingWithDrug,
+            user_id
+          );
+        }
+      }
+    }
+
+    // Update or create logs data if provided
+    if (logs) {
+      // Define valid fields for drug_logs table
+      const validLogsFields = [
+        "drug_changes_log",
+        "created_date",
+        "last_modified_user",
+        "full_review_user", 
+        "next_review_date",
+        "notes"
+      ];
+
+      // Filter out invalid fields
+      const filteredLogs = {};
+      Object.keys(logs).forEach(key => {
+        if (validLogsFields.includes(key)) {
+          filteredLogs[key] = logs[key];
+        }
+      });
+
+      const existingLogs = await logsRepo.findByDrugId(drug_over_id);
+      if (existingLogs && existingLogs.length > 0) {
+        const updatedLogs = await logsRepo.update(
+          existingLogs[0].id,
+          filteredLogs
+        );
+        if (updatedLogs) {
+          updatedData.logs = updatedLogs;
+          await logDrugActivity(
+            "UPDATE",
+            "drug_logs",
+            updatedLogs.id,
+            filteredLogs,
+            user_id
+          );
+        }
+      } else {
+        const logsWithDrug = { ...filteredLogs, drug_over_id };
+        const createdLogs = await logsRepo.create(logsWithDrug);
+        if (createdLogs) {
+          updatedData.logs = createdLogs;
+          await logDrugActivity(
+            "INSERT",
+            "drug_logs",
+            createdLogs.id,
+            logsWithDrug,
+            user_id
+          );
+        }
       }
     }
 
